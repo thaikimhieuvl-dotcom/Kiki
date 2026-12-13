@@ -1,0 +1,109 @@
+-- Đặt trong StarterPlayerScripts (LocalScript) của game bạn.
+-- Nút FIX LAG mở menu. Tắt công tắc sẽ khôi phục thiết lập cũ.
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+
+local player = Players.LocalPlayer
+
+-- Mỗi nhóm nhớ giá trị gốc để khôi phục khi tắt
+local function booster(root, apply)
+	local saved, connection = {}, nil
+
+	local function change(object, property, value)
+		saved[object] = saved[object] or {}
+		if saved[object][property] == nil then
+			saved[object][property] = object[property]
+		end
+		object[property] = value
+	end
+
+	return function(enabled)
+		if enabled then
+			apply(root, change)
+			for _, object in root:GetDescendants() do
+				apply(object, change)
+			end
+			connection = root.DescendantAdded:Connect(function(object)
+				apply(object, change)
+			end)
+		else
+			if connection then connection:Disconnect() end
+			for object, properties in saved do
+				for property, value in properties do
+					object[property] = value
+				end
+			end
+			table.clear(saved)
+		end
+	end
+end
+
+local features = {
+	{"Tắt hiệu ứng hạt", booster(workspace, function(object, change)
+		if object:IsA("ParticleEmitter") or object:IsA("Trail") or object:IsA("Beam")
+			or object:IsA("Smoke") or object:IsA("Fire") or object:IsA("Sparkles") then
+			change(object, "Enabled", false)
+		end
+	end)},
+	{"Tắt đổ bóng", booster(workspace, function(object, change)
+		if object:IsA("BasePart") then
+			change(object, "CastShadow", false)
+		end
+	end)},
+	{"Ẩn hoa văn bề mặt", booster(workspace, function(object, change)
+		if object:IsA("Texture") or object:IsA("Decal") then
+			change(object, "Transparency", 1)
+		end
+	end)},
+	{"Tắt hậu kỳ ánh sáng", booster(Lighting, function(object, change)
+		if object:IsA("PostEffect") then
+			change(object, "Enabled", false)
+		elseif object == Lighting then
+			change(object, "GlobalShadows", false)
+		end
+	end)},
+}
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "FixLagGui"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function button(parent, text, position, size)
+	local b = Instance.new("TextButton")
+	b.Text = text
+	b.Position = position
+	b.Size = size
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 14
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.BackgroundColor3 = Color3.fromRGB(45, 50, 62)
+	b.Parent = parent
+	return b
+end
+
+local open = button(gui, "FIX LAG", UDim2.new(0, 12, 0.55, 0), UDim2.fromOffset(80, 36))
+local panel = Instance.new("Frame")
+panel.Position = UDim2.new(0, 100, 0.4, 0)
+panel.Size = UDim2.fromOffset(230, #features * 40 + 8)
+panel.BackgroundColor3 = Color3.fromRGB(22, 24, 30)
+panel.Visible = false
+panel.Parent = gui
+
+open.Activated:Connect(function()
+	panel.Visible = not panel.Visible
+end)
+
+for index, feature in features do
+	local name, set = feature[1], feature[2]
+	local enabled = false
+	local b = button(panel, name .. ": TẮT",
+		UDim2.fromOffset(8, (index - 1) * 40 + 8), UDim2.fromOffset(214, 32))
+	b.Activated:Connect(function()
+		enabled = not enabled
+		set(enabled)
+		b.Text = name .. (enabled and ": BẬT" or ": TẮT")
+		b.BackgroundColor3 = enabled and Color3.fromRGB(60, 160, 100)
+			or Color3.fromRGB(45, 50, 62)
+	end)
+end
